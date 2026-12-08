@@ -1,0 +1,2024 @@
+{
+  "type": "workflow_collections",
+  "macros": [],
+  "exported_tags": [],
+  "data": [
+    {
+      "@type": "WorkflowCollection",
+      "name": "Sample - Inoreader - 1.1.1",
+      "description": "Use-case playbooks for the Inoreader connector. They triage a feed backlog, subscribe to a feed and confirm it, tag and optionally archive a reviewed article set, and file a feed into a folder. Each one reads the account first, decides, acts, reads back, and summarises.",
+      "visible": true,
+      "image": null,
+      "uuid": "88315c88-fc8e-5fee-bc7e-453d0caed4df",
+      "recordTags": [],
+      "workflows": [
+        {
+          "@type": "Workflow",
+          "name": "Triage: Feed Backlog",
+          "aliasName": null,
+          "tag": "#Inoreader",
+          "recordTags": [],
+          "description": "Problem: the reading list has grown and an analyst needs to know where the unread backlog sits before reading. This playbook reads the unread counts, compares the reading-list total with a threshold, and when the backlog is over it pulls the unread articles of the busiest feed (newest first, capped by the item limit). It only reads. The summary gives the backlog, the busiest feed and its newest headlines, or says why nothing was pulled.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688844,
+          "collection": "/api/3/workflow_collections/88315c88-fc8e-5fee-bc7e-453d0caed4df",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/7bd46f6d-84ab-5bd8-b07c-6403c8a17ff6",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "threshold",
+                    "label": "Backlog threshold (unread articles, default 25)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  },
+                  {
+                    "name": "item_limit",
+                    "label": "Articles to pull from the busiest feed (default 10)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  }
+                ],
+                "title": "Triage: Feed Backlog",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "e37f6b33-5dcb-5bc0-9289-e12c052161bc",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "threshold": "{{vars.request.data[\"threshold\"]}}",
+                      "item_limit": "{{vars.request.data[\"item_limit\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "7bd46f6d-84ab-5bd8-b07c-6403c8a17ff6"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "threshold": "{{ vars.input.params.threshold or 25 }}",
+                "item_limit": "{{ vars.input.params.item_limit or 10 }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "492ced5a-7078-5b76-8a9b-a86bf9b6801b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Unread Counts",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_unread_counts",
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Unread Counts",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e04b0e1d-bebe-5810-854f-e3c0a6bbe549"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Counts Available",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "unread counts returned",
+                    "condition": "{{ vars.steps.Get_Unread_Counts.data is defined and vars.steps.Get_Unread_Counts.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/166086d5-ed54-56b0-96b7-728c632b8f33",
+                    "step_name": "Pick Busiest Stream"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/90fb69c8-eace-5d65-ba24-e48ff3a8ee60",
+                    "step_name": "Report Unavailable"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "5b095ffb-96ea-5b0b-8998-286a360f59ac"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Pick Busiest Stream",
+              "description": null,
+              "arguments": {
+                "backlog": "{{ vars.steps.Get_Unread_Counts.data.unreadcounts | selectattr('id', 'equalto', 'user/-/state/com.google/reading-list') | map(attribute='count') | list | first | default(0) | int }}",
+                "busiest_id": "{{ vars.steps.Get_Unread_Counts.data.unreadcounts | rejectattr('id', 'equalto', 'user/-/state/com.google/reading-list') | sort(attribute='count', reverse=true) | map(attribute='id') | list | first | default('') }}",
+                "busiest_count": "{{ vars.steps.Get_Unread_Counts.data.unreadcounts | rejectattr('id', 'equalto', 'user/-/state/com.google/reading-list') | sort(attribute='count', reverse=true) | map(attribute='count') | list | first | default(0) | int }}"
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "166086d5-ed54-56b0-96b7-728c632b8f33"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Over Threshold",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "backlog over threshold and a busiest feed exists",
+                    "condition": "{{ (vars.backlog | int) >= (vars.threshold | int) and vars.busiest_id != '' }}",
+                    "step_iri": "/api/3/workflow_steps/4ce49554-6cd1-5c61-96bc-249c65160198",
+                    "step_name": "Get Busiest Articles"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/eb7ab756-1f74-5c33-811f-20212819d686",
+                    "step_name": "Report Under Threshold"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "284d36ed-c5fa-5467-9275-7c1ab7ec7c4c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Busiest Articles",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_stream_contents",
+                "params": {
+                  "stream_id": "{{ vars.busiest_id }}",
+                  "unread_only": true,
+                  "max_records": "{{ vars.item_limit | int }}"
+                },
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Stream Contents",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "4ce49554-6cd1-5c61-96bc-249c65160198"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Articles Read",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "articles returned",
+                    "condition": "{{ vars.steps.Get_Busiest_Articles.data is defined and vars.steps.Get_Busiest_Articles.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/4a6e1a24-79d9-5d92-9f48-86397465be31",
+                    "step_name": "Summarize Triage"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/b11188b6-d09f-566c-8f01-8bad849e51be",
+                    "step_name": "Report Articles Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "da185d1f-bd5f-5885-b72a-abf405682c33"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Triage",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set items = vars.steps.Get_Busiest_Articles.data.items -%}\nReading list backlog: {{ vars.backlog }} unread (threshold {{ vars.threshold }}). Over the threshold.\nBusiest feed: {{ vars.busiest_id }} with {{ vars.busiest_count }} unread. Pulled the {{ items | length }} newest unread article(s) from it:\n{%- for it in items %}\n- {{ it.title }} | {{ (it.origin or {}).title or 'no feed title' }} | {{ ((it.canonical or it.alternate or [{}])[0] or {}).href or 'no link' }}\n{%- endfor %}\nNext step: review these, then run \"Tag: Label and Archive Reviewed Articles\" on the feed to label what was read.\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "4a6e1a24-79d9-5d92-9f48-86397465be31"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Under Threshold",
+              "description": null,
+              "arguments": {
+                "summary": "Reading list backlog is {{ vars.backlog }} unread, under the threshold of {{ vars.threshold }}, or no feed has unread articles. Nothing to triage; no articles were pulled."
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "eb7ab756-1f74-5c33-811f-20212819d686"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Unavailable",
+              "description": null,
+              "arguments": {
+                "summary": "Could not read the unread counts from Inoreader. Nothing was pulled. Check the connector configuration and the daily request quota, then run again."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "90fb69c8-eace-5d65-ba24-e48ff3a8ee60"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Articles Failed",
+              "description": null,
+              "arguments": {
+                "summary": "The backlog is over the threshold ({{ vars.backlog }} unread), but the articles of the busiest feed ({{ vars.busiest_id }}) could not be read. Run again, or open the feed in Inoreader."
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b11188b6-d09f-566c-8f01-8bad849e51be"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1290",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "7486d6d0-b2ac-540c-8bb9-5066baf18384"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/492ced5a-7078-5b76-8a9b-a86bf9b6801b",
+              "sourceStep": "/api/3/workflow_steps/7bd46f6d-84ab-5bd8-b07c-6403c8a17ff6",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2ca8909b-c02c-534d-bb63-11a83c34b4cf"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Get Unread Counts",
+              "targetStep": "/api/3/workflow_steps/e04b0e1d-bebe-5810-854f-e3c0a6bbe549",
+              "sourceStep": "/api/3/workflow_steps/492ced5a-7078-5b76-8a9b-a86bf9b6801b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1c74b5ea-99ed-533b-86e9-c688fe39b210"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Unread Counts -> Counts Available",
+              "targetStep": "/api/3/workflow_steps/5b095ffb-96ea-5b0b-8998-286a360f59ac",
+              "sourceStep": "/api/3/workflow_steps/e04b0e1d-bebe-5810-854f-e3c0a6bbe549",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7aff54ad-1400-57a1-b3b1-9d336281ca09"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Counts Available -> Pick Busiest Stream",
+              "targetStep": "/api/3/workflow_steps/166086d5-ed54-56b0-96b7-728c632b8f33",
+              "sourceStep": "/api/3/workflow_steps/5b095ffb-96ea-5b0b-8998-286a360f59ac",
+              "label": "unread counts returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3b9da13d-739e-5166-bf73-f16b5b28b943"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Counts Available -> Report Unavailable",
+              "targetStep": "/api/3/workflow_steps/90fb69c8-eace-5d65-ba24-e48ff3a8ee60",
+              "sourceStep": "/api/3/workflow_steps/5b095ffb-96ea-5b0b-8998-286a360f59ac",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2a7a70c0-b86e-5043-8d77-5740bd2697f9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Pick Busiest Stream -> Over Threshold",
+              "targetStep": "/api/3/workflow_steps/284d36ed-c5fa-5467-9275-7c1ab7ec7c4c",
+              "sourceStep": "/api/3/workflow_steps/166086d5-ed54-56b0-96b7-728c632b8f33",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ad0f1aa2-dbe0-50d4-8e77-93e842fcca81"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Over Threshold -> Get Busiest Articles",
+              "targetStep": "/api/3/workflow_steps/4ce49554-6cd1-5c61-96bc-249c65160198",
+              "sourceStep": "/api/3/workflow_steps/284d36ed-c5fa-5467-9275-7c1ab7ec7c4c",
+              "label": "backlog over threshold and a busiest feed exists",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d30e9fcc-070b-5d41-b73f-de24cbde669b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Over Threshold -> Report Under Threshold",
+              "targetStep": "/api/3/workflow_steps/eb7ab756-1f74-5c33-811f-20212819d686",
+              "sourceStep": "/api/3/workflow_steps/284d36ed-c5fa-5467-9275-7c1ab7ec7c4c",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "49d78191-89b5-5a96-9247-16f4e5823c5c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Busiest Articles -> Articles Read",
+              "targetStep": "/api/3/workflow_steps/da185d1f-bd5f-5885-b72a-abf405682c33",
+              "sourceStep": "/api/3/workflow_steps/4ce49554-6cd1-5c61-96bc-249c65160198",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "efcebced-2dcc-581a-adea-ba70c66eb585"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Articles Read -> Summarize Triage",
+              "targetStep": "/api/3/workflow_steps/4a6e1a24-79d9-5d92-9f48-86397465be31",
+              "sourceStep": "/api/3/workflow_steps/da185d1f-bd5f-5885-b72a-abf405682c33",
+              "label": "articles returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "55e71034-8087-5d41-b911-e15ebb66fb88"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Articles Read -> Report Articles Failed",
+              "targetStep": "/api/3/workflow_steps/b11188b6-d09f-566c-8f01-8bad849e51be",
+              "sourceStep": "/api/3/workflow_steps/da185d1f-bd5f-5885-b72a-abf405682c33",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "55d292ad-ed15-58f1-b535-cfa38eec7146"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Triage -> End",
+              "targetStep": "/api/3/workflow_steps/7486d6d0-b2ac-540c-8bb9-5066baf18384",
+              "sourceStep": "/api/3/workflow_steps/4a6e1a24-79d9-5d92-9f48-86397465be31",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "101d4955-e315-5022-b1e1-9ada8ae1e184"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Under Threshold -> End",
+              "targetStep": "/api/3/workflow_steps/7486d6d0-b2ac-540c-8bb9-5066baf18384",
+              "sourceStep": "/api/3/workflow_steps/eb7ab756-1f74-5c33-811f-20212819d686",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b150ad47-e585-5325-ad47-44f4a8454ff5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Unavailable -> End",
+              "targetStep": "/api/3/workflow_steps/7486d6d0-b2ac-540c-8bb9-5066baf18384",
+              "sourceStep": "/api/3/workflow_steps/90fb69c8-eace-5d65-ba24-e48ff3a8ee60",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "992c8b26-aa44-5964-831e-49080a0127dc"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Articles Failed -> End",
+              "targetStep": "/api/3/workflow_steps/7486d6d0-b2ac-540c-8bb9-5066baf18384",
+              "sourceStep": "/api/3/workflow_steps/b11188b6-d09f-566c-8f01-8bad849e51be",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "71b98c4c-d52b-5aa3-8efc-d29bafa2879e"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "9c448e10-79cc-518e-a5f0-98ecf3346cc1",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Subscribe: Add Feed and Verify",
+          "aliasName": null,
+          "tag": "#Inoreader",
+          "recordTags": [],
+          "description": "Problem: an analyst wants a new feed in Inoreader, but adding a duplicate or a bad URL wastes quota and clutters the account. This playbook first checks the subscription list so an existing feed is not added twice, adds the feed, then reads the subscription list again to confirm the feed is really there. Inoreader may take a short while to fetch the first articles, so the summary says that articles can lag the subscription.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688844,
+          "collection": "/api/3/workflow_collections/88315c88-fc8e-5fee-bc7e-453d0caed4df",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/b1cbdaca-d5e4-50b8-8e29-39bb0bc985cb",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "feed_url",
+                    "label": "Feed URL to subscribe to (e.g. https://example.com/feed.xml)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Subscribe: Add Feed and Verify",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "11ed5813-2c20-56e1-be40-42382d23fe66",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "feed_url": "{{vars.request.data[\"feed_url\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "b1cbdaca-d5e4-50b8-8e29-39bb0bc985cb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "feed": "{{ vars.input.params.feed_url | trim }}",
+                "feed_id": "feed/{{ vars.input.params.feed_url | trim }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "e112b6c7-35fd-51e5-8966-9ae6d60551f8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Existing Subscriptions",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_subscriptions",
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Subscriptions",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "7f403642-7f5b-5dc1-a5df-2e0e2cc8df2b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Subscriptions Read",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "subscription list returned",
+                    "condition": "{{ vars.steps.Check_Existing_Subscriptions.data is defined and vars.steps.Check_Existing_Subscriptions.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/e943b3dd-eec3-5203-8686-6590669de0ee",
+                    "step_name": "Already Subscribed"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/e9f0563c-42aa-5dc8-a860-38b57140dcef",
+                    "step_name": "Report Check Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "19995a2b-070e-5fc3-8cf6-4bc1d1365a15"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Already Subscribed",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "feed already in the account",
+                    "condition": "{{ vars.feed_id in (vars.steps.Check_Existing_Subscriptions.data.subscriptions | map(attribute='id') | list) }}",
+                    "step_iri": "/api/3/workflow_steps/bb916541-28aa-5fbb-8933-4618961d4d5f",
+                    "step_name": "Report Already Subscribed"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/b49bd18c-8017-5097-b1c8-3a1869431288",
+                    "step_name": "Add Feed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "e943b3dd-eec3-5203-8686-6590669de0ee"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Add Feed",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "add_subscription",
+                "params": {
+                  "feed_url": "{{ vars.feed }}"
+                },
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Add Subscription",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "b49bd18c-8017-5097-b1c8-3a1869431288"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Add Succeeded",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "quick add returned",
+                    "condition": "{{ vars.steps.Add_Feed.data is defined and vars.steps.Add_Feed.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/ba20a774-4528-56d2-a323-f5b91346c344",
+                    "step_name": "Verify Subscriptions"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/04a92e34-4364-59c5-b8cc-2e21d2bce4cf",
+                    "step_name": "Report Add Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "4e7f82c8-1c41-566f-ba18-7ae6cc8456fa"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Verify Subscriptions",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_subscriptions",
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Subscriptions",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "ba20a774-4528-56d2-a323-f5b91346c344"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Subscribe",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set verified = vars.steps.Verify_Subscriptions.data is defined and vars.steps.Verify_Subscriptions.data is not none -%}\n{%- set ids = (vars.steps.Verify_Subscriptions.data.subscriptions | map(attribute='id') | list) if verified else [] -%}\n{%- set total = (vars.steps.Verify_Subscriptions.data.subscriptions | list | length) if verified else 0 -%}\nSubscribed to {{ vars.feed }}.\nVerification: {% if not verified %}could NOT be read back (subscription list read failed). The add call returned, so check the account in Inoreader.{% elif vars.feed_id in ids %}the feed is in the subscription list ({{ total }} subscriptions in total).{% else %}the feed is NOT in the subscription list yet. Check the URL and run the playbook again.{% endif %}\nArticles appear after Inoreader's first fetch of the feed, which can take a few minutes.\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "f3f8037b-d662-5390-8ded-1a871b9ebbf5"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Already Subscribed",
+              "description": null,
+              "arguments": {
+                "summary": "Already subscribed to {{ vars.feed }}. No change made."
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "bb916541-28aa-5fbb-8933-4618961d4d5f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Add Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Not subscribed to {{ vars.feed }}. Inoreader rejected the request or found no feed at that URL. Check the address and run again."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "880",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "04a92e34-4364-59c5-b8cc-2e21d2bce4cf"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Check Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Could not read the existing subscriptions, so the feed was NOT added (adding without the check could create a duplicate). Check the connector configuration and run again."
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "e9f0563c-42aa-5dc8-a860-38b57140dcef"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1290",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "3132fd2c-829e-500a-ba8f-9eb0f461d205"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/e112b6c7-35fd-51e5-8966-9ae6d60551f8",
+              "sourceStep": "/api/3/workflow_steps/b1cbdaca-d5e4-50b8-8e29-39bb0bc985cb",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a1fb7862-4b29-5fc6-8297-97c67933aae3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Check Existing Subscriptions",
+              "targetStep": "/api/3/workflow_steps/7f403642-7f5b-5dc1-a5df-2e0e2cc8df2b",
+              "sourceStep": "/api/3/workflow_steps/e112b6c7-35fd-51e5-8966-9ae6d60551f8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "128ed660-44bf-5c16-b622-9e3b731504eb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Existing Subscriptions -> Subscriptions Read",
+              "targetStep": "/api/3/workflow_steps/19995a2b-070e-5fc3-8cf6-4bc1d1365a15",
+              "sourceStep": "/api/3/workflow_steps/7f403642-7f5b-5dc1-a5df-2e0e2cc8df2b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8be2554d-6538-508f-99f8-f6a263a48e1c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Subscriptions Read -> Already Subscribed",
+              "targetStep": "/api/3/workflow_steps/e943b3dd-eec3-5203-8686-6590669de0ee",
+              "sourceStep": "/api/3/workflow_steps/19995a2b-070e-5fc3-8cf6-4bc1d1365a15",
+              "label": "subscription list returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "862763aa-46d8-5473-8517-f53dc89b7d76"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Subscriptions Read -> Report Check Failed",
+              "targetStep": "/api/3/workflow_steps/e9f0563c-42aa-5dc8-a860-38b57140dcef",
+              "sourceStep": "/api/3/workflow_steps/19995a2b-070e-5fc3-8cf6-4bc1d1365a15",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7df72b55-3fbe-59a6-921b-fb28f7096f40"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Already Subscribed -> Report Already Subscribed",
+              "targetStep": "/api/3/workflow_steps/bb916541-28aa-5fbb-8933-4618961d4d5f",
+              "sourceStep": "/api/3/workflow_steps/e943b3dd-eec3-5203-8686-6590669de0ee",
+              "label": "feed already in the account",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "90fc1962-3483-5da1-9455-f1dd038a205e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Already Subscribed -> Add Feed",
+              "targetStep": "/api/3/workflow_steps/b49bd18c-8017-5097-b1c8-3a1869431288",
+              "sourceStep": "/api/3/workflow_steps/e943b3dd-eec3-5203-8686-6590669de0ee",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "3b1e0efc-0853-5625-aba2-079dc0c1b912"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Add Feed -> Add Succeeded",
+              "targetStep": "/api/3/workflow_steps/4e7f82c8-1c41-566f-ba18-7ae6cc8456fa",
+              "sourceStep": "/api/3/workflow_steps/b49bd18c-8017-5097-b1c8-3a1869431288",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9e7eb233-7339-5d8e-97cc-e25e73c65288"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Add Succeeded -> Verify Subscriptions",
+              "targetStep": "/api/3/workflow_steps/ba20a774-4528-56d2-a323-f5b91346c344",
+              "sourceStep": "/api/3/workflow_steps/4e7f82c8-1c41-566f-ba18-7ae6cc8456fa",
+              "label": "quick add returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "42e12bde-2ee2-5e8d-afbf-b9a1ef6ce5b9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Add Succeeded -> Report Add Failed",
+              "targetStep": "/api/3/workflow_steps/04a92e34-4364-59c5-b8cc-2e21d2bce4cf",
+              "sourceStep": "/api/3/workflow_steps/4e7f82c8-1c41-566f-ba18-7ae6cc8456fa",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "319fa82b-62ae-5657-83d2-7bc0afb7d1cb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verify Subscriptions -> Summarize Subscribe",
+              "targetStep": "/api/3/workflow_steps/f3f8037b-d662-5390-8ded-1a871b9ebbf5",
+              "sourceStep": "/api/3/workflow_steps/ba20a774-4528-56d2-a323-f5b91346c344",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d6e341d7-f231-5e66-9ec9-ca2f719b0277"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Subscribe -> End",
+              "targetStep": "/api/3/workflow_steps/3132fd2c-829e-500a-ba8f-9eb0f461d205",
+              "sourceStep": "/api/3/workflow_steps/f3f8037b-d662-5390-8ded-1a871b9ebbf5",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9988bd44-ca28-566a-a1da-ce492d3ea25c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Already Subscribed -> End",
+              "targetStep": "/api/3/workflow_steps/3132fd2c-829e-500a-ba8f-9eb0f461d205",
+              "sourceStep": "/api/3/workflow_steps/bb916541-28aa-5fbb-8933-4618961d4d5f",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "fc7bc078-db67-5aba-93ad-e16dcb4f2be0"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Add Failed -> End",
+              "targetStep": "/api/3/workflow_steps/3132fd2c-829e-500a-ba8f-9eb0f461d205",
+              "sourceStep": "/api/3/workflow_steps/04a92e34-4364-59c5-b8cc-2e21d2bce4cf",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "13bb9a8a-9fcf-5606-9c64-99ea1be7fb54"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Check Failed -> End",
+              "targetStep": "/api/3/workflow_steps/3132fd2c-829e-500a-ba8f-9eb0f461d205",
+              "sourceStep": "/api/3/workflow_steps/e9f0563c-42aa-5dc8-a860-38b57140dcef",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "00a0840a-bc0d-57fe-9c9d-ff7b6e41d1ff"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "62d3a5c8-bab4-5cd3-9dfc-390610777da3",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Tag: Label and Archive Reviewed Articles",
+          "aliasName": null,
+          "tag": "#Inoreader",
+          "recordTags": [],
+          "description": "Problem: an analyst has reviewed the unread articles of one stream and needs them labelled so the team can find them later, and optionally marked read so they leave the queue. This playbook refuses a blank stream, reads the unread article IDs of the stream, tags them with the label, reads the label back to confirm, and only then, if the input asks for it AND a stream and an older-than date are both given, marks the stream read up to that date. The guards keep it from ever tagging or marking the whole reading list by accident.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688844,
+          "collection": "/api/3/workflow_collections/88315c88-fc8e-5fee-bc7e-453d0caed4df",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/eceaf7da-5e66-5c75-a65d-47aae0ccd9a8",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "stream_id",
+                    "label": "Stream ID (e.g. feed/https://example.com/feed.xml or user/-/label/Name)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "tag_name",
+                    "label": "Label to add to the reviewed articles",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "max_articles",
+                    "label": "Maximum articles to tag (default 20)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  },
+                  {
+                    "name": "mark_read",
+                    "label": "Also mark the stream read up to the date below",
+                    "formType": "checkbox",
+                    "dataType": "checkbox",
+                    "type": "boolean"
+                  },
+                  {
+                    "name": "older_than",
+                    "label": "Mark read only articles published before this date (ISO 8601, required with mark read)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Tag: Label and Archive Reviewed Articles",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "4e7748b7-493f-5aed-be09-d2de197705d0",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "stream_id": "{{vars.request.data[\"stream_id\"]}}",
+                      "tag_name": "{{vars.request.data[\"tag_name\"]}}",
+                      "max_articles": "{{vars.request.data[\"max_articles\"]}}",
+                      "mark_read": "{{vars.request.data[\"mark_read\"]}}",
+                      "older_than": "{{vars.request.data[\"older_than\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "eceaf7da-5e66-5c75-a65d-47aae0ccd9a8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "stream": "{{ vars.input.params.stream_id | trim }}",
+                "tag_name": "{{ vars.input.params.tag_name | trim }}",
+                "limit": "{{ vars.input.params.max_articles or 20 }}",
+                "older": "{{ vars.input.params.older_than | trim }}",
+                "can_mark": "{{ 'yes' if (vars.input.params.mark_read | default(false, true) | bool) and (vars.input.params.stream_id | trim) != '' and (vars.input.params.older_than | trim) != '' else 'no' }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "dfe1b823-c308-5143-b554-cfb440c5ec1b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Stream Given",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "a stream was given",
+                    "condition": "{{ vars.stream | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/d9a13c09-073d-5049-8bf4-d022785a03b4",
+                    "step_name": "Get Unread Article IDs"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/7f7fc23e-8228-5aed-a640-df87724a8d86",
+                    "step_name": "Report No Stream"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "c49e1f34-98ae-5b88-846a-a72312216bb8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Unread Article IDs",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_item_ids",
+                "params": {
+                  "stream_id": "{{ vars.stream }}",
+                  "unread_only": true,
+                  "max_records": "{{ vars.limit | int }}"
+                },
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Article IDs",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d9a13c09-073d-5049-8bf4-d022785a03b4"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Articles Found",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "unread articles in the stream",
+                    "condition": "{{ vars.steps.Get_Unread_Article_IDs.data is defined and vars.steps.Get_Unread_Article_IDs.data is not none and (vars.steps.Get_Unread_Article_IDs.data.count | int) > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/5922b447-1d3d-5656-be11-d77f7804d0e3",
+                    "step_name": "Tag Articles"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/9aa92a26-5c26-552b-b2ed-ddedf8f9c2f8",
+                    "step_name": "Report Nothing To Tag"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "969736f4-a55d-5029-b2a5-18c85802d69e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Tag Articles",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "edit_tag",
+                "params": {
+                  "item_ids": "{{ vars.steps.Get_Unread_Article_IDs.data.itemRefs | map(attribute='id') | join(',') }}",
+                  "add_custom_tag": "{{ vars.tag_name }}"
+                },
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Tag Articles",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "5922b447-1d3d-5656-be11-d77f7804d0e3"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Tag Succeeded",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "tag call returned",
+                    "condition": "{{ vars.steps.Tag_Articles.data is defined and vars.steps.Tag_Articles.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/6eba0218-54bf-5006-90fb-7848d4747141",
+                    "step_name": "Verify Label"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/6cfe2fb2-9c89-5ed5-83ca-682ff19ffb14",
+                    "step_name": "Report Tag Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "44c3a294-a053-5952-bc7a-3c879f91fc22"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Verify Label",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_stream_contents",
+                "params": {
+                  "stream_id": "user/-/label/{{ vars.tag_name }}",
+                  "max_records": "{{ vars.limit | int }}"
+                },
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Stream Contents",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "6eba0218-54bf-5006-90fb-7848d4747141"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Mark Gate",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "mark read asked, with a stream and a date",
+                    "condition": "{{ vars.can_mark == 'yes' }}",
+                    "step_iri": "/api/3/workflow_steps/d76642fe-6453-505e-9397-b1cbcddeb8ef",
+                    "step_name": "Mark Stream Read"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/452ae81f-a1dd-5122-bf00-6a8360ca7768",
+                    "step_name": "Summarize Tag"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "ee2e8a9a-2fe2-5e7a-a727-802eb4a9f212"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Mark Stream Read",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "mark_all_as_read",
+                "params": {
+                  "stream_id": "{{ vars.stream }}",
+                  "older_than": "{{ vars.older }}"
+                },
+                "ignore_errors": true,
+                "step_variables": {
+                  "marked": "yes"
+                },
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Mark Stream as Read",
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1290",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d76642fe-6453-505e-9397-b1cbcddeb8ef"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Tag",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set tagged = vars.steps.Get_Unread_Article_IDs.data.itemRefs | length -%}\n{%- set verified = vars.steps.Verify_Label.data is defined and vars.steps.Verify_Label.data is not none -%}\n{%- set on_label = vars.steps.Verify_Label.data.count if verified else 0 -%}\nTagged {{ tagged }} unread article(s) from {{ vars.stream }} with the label \"{{ vars.tag_name }}\".\nVerification: {% if not verified %}could NOT be read back (label read failed). The tag call returned, so check the label in Inoreader.{% elif (on_label | int) >= (tagged | int) %}the label reads {{ on_label }} article(s), which covers the tagged set.{% else %}the label reads only {{ on_label }} article(s), fewer than were tagged. Check the account.{% endif %}\nMarked read: {% if vars.marked is defined and vars.marked == 'yes' %}yes, up to {{ vars.older }} (newer articles stay unread).{% else %}no.{% endif %}\nNext step: use the label to find the reviewed set later.\n"
+              },
+              "status": null,
+              "top": "1420",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "452ae81f-a1dd-5122-bf00-6a8360ca7768"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report No Stream",
+              "description": null,
+              "arguments": {
+                "summary": "Nothing tagged or marked read: no stream was given. Enter the stream ID of the feed or label to review. A blank stream would mean the whole reading list, which this playbook refuses to touch."
+              },
+              "status": null,
+              "top": "510",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "7f7fc23e-8228-5aed-a640-df87724a8d86"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Nothing To Tag",
+              "description": null,
+              "arguments": {
+                "summary": "No unread articles in {{ vars.stream }}. Nothing was tagged or marked read."
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "9aa92a26-5c26-552b-b2ed-ddedf8f9c2f8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Tag Failed",
+              "description": null,
+              "arguments": {
+                "summary": "Tagging failed for {{ vars.stream }}. Nothing was tagged or marked read. Check the connector configuration and that the app has the write scope."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "6cfe2fb2-9c89-5ed5-83ca-682ff19ffb14"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1550",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "89f30ee7-2387-5fe4-8ce0-ec36bd9e9e08"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/dfe1b823-c308-5143-b554-cfb440c5ec1b",
+              "sourceStep": "/api/3/workflow_steps/eceaf7da-5e66-5c75-a65d-47aae0ccd9a8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "15356265-aa68-5fd9-9dfb-9803010b247a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Stream Given",
+              "targetStep": "/api/3/workflow_steps/c49e1f34-98ae-5b88-846a-a72312216bb8",
+              "sourceStep": "/api/3/workflow_steps/dfe1b823-c308-5143-b554-cfb440c5ec1b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "733c40e7-6ab1-58e3-8103-9a8a023a0130"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Stream Given -> Get Unread Article IDs",
+              "targetStep": "/api/3/workflow_steps/d9a13c09-073d-5049-8bf4-d022785a03b4",
+              "sourceStep": "/api/3/workflow_steps/c49e1f34-98ae-5b88-846a-a72312216bb8",
+              "label": "a stream was given",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "be455af9-12bc-54f4-9afd-260d60db134b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Stream Given -> Report No Stream",
+              "targetStep": "/api/3/workflow_steps/7f7fc23e-8228-5aed-a640-df87724a8d86",
+              "sourceStep": "/api/3/workflow_steps/c49e1f34-98ae-5b88-846a-a72312216bb8",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c3683bff-5db5-5544-81e1-988233aef4d4"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Unread Article IDs -> Articles Found",
+              "targetStep": "/api/3/workflow_steps/969736f4-a55d-5029-b2a5-18c85802d69e",
+              "sourceStep": "/api/3/workflow_steps/d9a13c09-073d-5049-8bf4-d022785a03b4",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "39b563b7-7896-57bd-b75a-d65f7e4ece2e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Articles Found -> Tag Articles",
+              "targetStep": "/api/3/workflow_steps/5922b447-1d3d-5656-be11-d77f7804d0e3",
+              "sourceStep": "/api/3/workflow_steps/969736f4-a55d-5029-b2a5-18c85802d69e",
+              "label": "unread articles in the stream",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2fd467a3-cdbe-5a97-9943-7fb927e8793f"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Articles Found -> Report Nothing To Tag",
+              "targetStep": "/api/3/workflow_steps/9aa92a26-5c26-552b-b2ed-ddedf8f9c2f8",
+              "sourceStep": "/api/3/workflow_steps/969736f4-a55d-5029-b2a5-18c85802d69e",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2c1b7d86-7efd-5c88-9ccd-760bd589e214"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Tag Articles -> Tag Succeeded",
+              "targetStep": "/api/3/workflow_steps/44c3a294-a053-5952-bc7a-3c879f91fc22",
+              "sourceStep": "/api/3/workflow_steps/5922b447-1d3d-5656-be11-d77f7804d0e3",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5f88e29a-90ab-5bd5-8a97-6f61d278d3a7"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Tag Succeeded -> Verify Label",
+              "targetStep": "/api/3/workflow_steps/6eba0218-54bf-5006-90fb-7848d4747141",
+              "sourceStep": "/api/3/workflow_steps/44c3a294-a053-5952-bc7a-3c879f91fc22",
+              "label": "tag call returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f53db50f-48ad-5ad8-ad04-3a2743fd5688"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Tag Succeeded -> Report Tag Failed",
+              "targetStep": "/api/3/workflow_steps/6cfe2fb2-9c89-5ed5-83ca-682ff19ffb14",
+              "sourceStep": "/api/3/workflow_steps/44c3a294-a053-5952-bc7a-3c879f91fc22",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "06452109-ba2e-53ef-bf60-2e3ae01f91e3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verify Label -> Mark Gate",
+              "targetStep": "/api/3/workflow_steps/ee2e8a9a-2fe2-5e7a-a727-802eb4a9f212",
+              "sourceStep": "/api/3/workflow_steps/6eba0218-54bf-5006-90fb-7848d4747141",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "260ed12b-9f8c-577b-8e37-4df03d8b2cc7"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Mark Gate -> Mark Stream Read",
+              "targetStep": "/api/3/workflow_steps/d76642fe-6453-505e-9397-b1cbcddeb8ef",
+              "sourceStep": "/api/3/workflow_steps/ee2e8a9a-2fe2-5e7a-a727-802eb4a9f212",
+              "label": "mark read asked, with a stream and a date",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "55b152df-f98e-5882-afc8-65f5f54088c5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Mark Gate -> Summarize Tag",
+              "targetStep": "/api/3/workflow_steps/452ae81f-a1dd-5122-bf00-6a8360ca7768",
+              "sourceStep": "/api/3/workflow_steps/ee2e8a9a-2fe2-5e7a-a727-802eb4a9f212",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d2239a91-79e6-5432-ab2a-af3908c5baa1"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Mark Stream Read -> Summarize Tag",
+              "targetStep": "/api/3/workflow_steps/452ae81f-a1dd-5122-bf00-6a8360ca7768",
+              "sourceStep": "/api/3/workflow_steps/d76642fe-6453-505e-9397-b1cbcddeb8ef",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "eecb0753-81b9-582e-abb4-f296e93e8d44"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Tag -> End",
+              "targetStep": "/api/3/workflow_steps/89f30ee7-2387-5fe4-8ce0-ec36bd9e9e08",
+              "sourceStep": "/api/3/workflow_steps/452ae81f-a1dd-5122-bf00-6a8360ca7768",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9a5c855e-6539-53f6-bbf8-9885fe33aab5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report No Stream -> End",
+              "targetStep": "/api/3/workflow_steps/89f30ee7-2387-5fe4-8ce0-ec36bd9e9e08",
+              "sourceStep": "/api/3/workflow_steps/7f7fc23e-8228-5aed-a640-df87724a8d86",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ca39d930-527c-5d8a-a165-287368828519"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Nothing To Tag -> End",
+              "targetStep": "/api/3/workflow_steps/89f30ee7-2387-5fe4-8ce0-ec36bd9e9e08",
+              "sourceStep": "/api/3/workflow_steps/9aa92a26-5c26-552b-b2ed-ddedf8f9c2f8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a04e0283-f9b7-5fbd-ae13-fe3625fb5f55"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Tag Failed -> End",
+              "targetStep": "/api/3/workflow_steps/89f30ee7-2387-5fe4-8ce0-ec36bd9e9e08",
+              "sourceStep": "/api/3/workflow_steps/6cfe2fb2-9c89-5ed5-83ca-682ff19ffb14",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5006e22b-381a-5ae4-9028-62b81ce51637"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "938f98a7-051f-5a19-b63f-1fa8cce330fe",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "Organise: File Feed Into Folder",
+          "aliasName": null,
+          "tag": "#Inoreader",
+          "recordTags": [],
+          "description": "Problem: a feed was subscribed but not filed, so it clutters the unfiled list and the team cannot find it by topic. This playbook names the account, confirms the feed is really a subscription (it refuses to file a feed that is not there), moves it into the folder, then reads the folder list back to confirm the folder now exists on the account. The summary names the account, the feed and the folder.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688844,
+          "collection": "/api/3/workflow_collections/88315c88-fc8e-5fee-bc7e-453d0caed4df",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/d7a91d25-d47d-587a-8ff6-a4fdce185f99",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "feed_url",
+                    "label": "Feed URL already subscribed to",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "folder_name",
+                    "label": "Folder to file the feed into",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "Organise: File Feed Into Folder",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "84dac981-9b70-5473-9bc2-c17fc6282cf1",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "feed_url": "{{vars.request.data[\"feed_url\"]}}",
+                      "folder_name": "{{vars.request.data[\"folder_name\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "d7a91d25-d47d-587a-8ff6-a4fdce185f99"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "feed": "{{ vars.input.params.feed_url | trim }}",
+                "feed_id": "feed/{{ vars.input.params.feed_url | trim }}",
+                "folder": "{{ vars.input.params.folder_name | trim }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "d164439c-8ec3-53b0-86e2-2922e591d4ee"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Get Account",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_user_info",
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get User Information",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "7e3ae611-d1de-5407-8b79-47c06b6f1f87"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Subscription",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_subscriptions",
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Subscriptions",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "01238d35-32f1-51e2-a6b7-71e1b4614e2b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Feed Is Subscribed",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "feed is in the subscription list",
+                    "condition": "{{ vars.steps.Check_Subscription.data is defined and vars.steps.Check_Subscription.data is not none and vars.feed_id in (vars.steps.Check_Subscription.data.subscriptions | map(attribute='id') | list) }}",
+                    "step_iri": "/api/3/workflow_steps/468ddc37-ecee-52d9-8816-8c39adbb0f8d",
+                    "step_name": "File Feed"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/5086355c-3174-5bc9-9d9d-524a284223c9",
+                    "step_name": "Report Not Subscribed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "6a83d617-ced5-547a-8fcc-3f8371ce59f9"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "File Feed",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "edit_subscription",
+                "params": {
+                  "stream_id": "{{ vars.feed_id }}",
+                  "action": "edit",
+                  "add_to_folder": "{{ vars.folder }}"
+                },
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Edit Subscription",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "468ddc37-ecee-52d9-8816-8c39adbb0f8d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Filing Succeeded",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "edit call returned",
+                    "condition": "{{ vars.steps.File_Feed.data is defined and vars.steps.File_Feed.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/656dbc91-329d-57f3-a0be-bf9f19a432be",
+                    "step_name": "Verify Folder"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/b8de288d-20c8-5e4b-8e49-3997dc429de7",
+                    "step_name": "Report Filing Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "59a1b3de-d88c-5c5d-a569-7f493c124112"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Verify Folder",
+              "description": null,
+              "arguments": {
+                "connector": "inoreader",
+                "operation": "get_tags",
+                "ignore_errors": true,
+                "version": "1.1.1",
+                "name": "Inoreader",
+                "operationTitle": "Get Folders and Tags",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "656dbc91-329d-57f3-a0be-bf9f19a432be"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarize Filing",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set verified = vars.steps.Verify_Folder.data is defined and vars.steps.Verify_Folder.data is not none -%}\n{%- set labels = (vars.steps.Verify_Folder.data.tags | map(attribute='id') | list) if verified else [] -%}\nAccount: {{ vars.steps.Get_Account.data.userName | default('unknown user') }}.\nFiled {{ vars.feed }} into the folder \"{{ vars.folder }}\".\nVerification: {% if not verified %}could NOT be read back (folder list read failed). The edit call returned, so check the feed in Inoreader.{% elif ('user/-/label/' ~ vars.folder) in labels %}the folder exists on the account and the edit call succeeded.{% else %}the folder does NOT appear in the folder list yet. Check the feed in Inoreader.{% endif %}\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "d3a414bd-18d1-5f4c-a544-6ea9912a6ef6"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Not Subscribed",
+              "description": null,
+              "arguments": {
+                "summary": "{{ vars.feed }} is not in the account's subscriptions, so it was NOT filed. Run \"Subscribe: Add Feed and Verify\" first."
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "5086355c-3174-5bc9-9d9d-524a284223c9"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Report Filing Failed",
+              "description": null,
+              "arguments": {
+                "summary": "{{ vars.feed }} was NOT filed into \"{{ vars.folder }}\". Inoreader rejected the edit. Check the folder name and the connector configuration."
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b8de288d-20c8-5e4b-8e49-3997dc429de7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1290",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d891f60f-c326-5642-854e-4be238e8ecb5"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/d164439c-8ec3-53b0-86e2-2922e591d4ee",
+              "sourceStep": "/api/3/workflow_steps/d7a91d25-d47d-587a-8ff6-a4fdce185f99",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "fcbe8353-0b4d-5e1c-b911-81501566a2c8"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Get Account",
+              "targetStep": "/api/3/workflow_steps/7e3ae611-d1de-5407-8b79-47c06b6f1f87",
+              "sourceStep": "/api/3/workflow_steps/d164439c-8ec3-53b0-86e2-2922e591d4ee",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "38924f8c-d2c7-50fb-9a80-3cc0008eee8c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Get Account -> Check Subscription",
+              "targetStep": "/api/3/workflow_steps/01238d35-32f1-51e2-a6b7-71e1b4614e2b",
+              "sourceStep": "/api/3/workflow_steps/7e3ae611-d1de-5407-8b79-47c06b6f1f87",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ee9e6687-a5d6-5174-9aff-49ea95969e8a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Subscription -> Feed Is Subscribed",
+              "targetStep": "/api/3/workflow_steps/6a83d617-ced5-547a-8fcc-3f8371ce59f9",
+              "sourceStep": "/api/3/workflow_steps/01238d35-32f1-51e2-a6b7-71e1b4614e2b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "231c5af9-2f05-59d4-81cc-7666085a5f29"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Feed Is Subscribed -> File Feed",
+              "targetStep": "/api/3/workflow_steps/468ddc37-ecee-52d9-8816-8c39adbb0f8d",
+              "sourceStep": "/api/3/workflow_steps/6a83d617-ced5-547a-8fcc-3f8371ce59f9",
+              "label": "feed is in the subscription list",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f4fef24b-c927-55c4-8965-f2c9fc3fd225"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Feed Is Subscribed -> Report Not Subscribed",
+              "targetStep": "/api/3/workflow_steps/5086355c-3174-5bc9-9d9d-524a284223c9",
+              "sourceStep": "/api/3/workflow_steps/6a83d617-ced5-547a-8fcc-3f8371ce59f9",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "dcae2b05-a576-527d-aa11-7ee74078f5ed"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "File Feed -> Filing Succeeded",
+              "targetStep": "/api/3/workflow_steps/59a1b3de-d88c-5c5d-a569-7f493c124112",
+              "sourceStep": "/api/3/workflow_steps/468ddc37-ecee-52d9-8816-8c39adbb0f8d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e417f093-94e4-5809-81df-2facd06cebc5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Filing Succeeded -> Verify Folder",
+              "targetStep": "/api/3/workflow_steps/656dbc91-329d-57f3-a0be-bf9f19a432be",
+              "sourceStep": "/api/3/workflow_steps/59a1b3de-d88c-5c5d-a569-7f493c124112",
+              "label": "edit call returned",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a0167937-36fe-52f7-b2a7-c7cd29ce1f6a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Filing Succeeded -> Report Filing Failed",
+              "targetStep": "/api/3/workflow_steps/b8de288d-20c8-5e4b-8e49-3997dc429de7",
+              "sourceStep": "/api/3/workflow_steps/59a1b3de-d88c-5c5d-a569-7f493c124112",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "12b067c0-192d-5280-b253-bcd9f6941cb3"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verify Folder -> Summarize Filing",
+              "targetStep": "/api/3/workflow_steps/d3a414bd-18d1-5f4c-a544-6ea9912a6ef6",
+              "sourceStep": "/api/3/workflow_steps/656dbc91-329d-57f3-a0be-bf9f19a432be",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2a093cde-20ae-55f3-906e-4e1aa22ecbe6"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarize Filing -> End",
+              "targetStep": "/api/3/workflow_steps/d891f60f-c326-5642-854e-4be238e8ecb5",
+              "sourceStep": "/api/3/workflow_steps/d3a414bd-18d1-5f4c-a544-6ea9912a6ef6",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "eada66a9-e839-5fc8-963a-147ee2afb585"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Not Subscribed -> End",
+              "targetStep": "/api/3/workflow_steps/d891f60f-c326-5642-854e-4be238e8ecb5",
+              "sourceStep": "/api/3/workflow_steps/5086355c-3174-5bc9-9d9d-524a284223c9",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "31d87ba3-3685-5248-bc39-a220910fabcb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Report Filing Failed -> End",
+              "targetStep": "/api/3/workflow_steps/d891f60f-c326-5642-854e-4be238e8ecb5",
+              "sourceStep": "/api/3/workflow_steps/b8de288d-20c8-5e4b-8e49-3997dc429de7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "669ce511-7654-5bd9-a95c-2001e37aaaf1"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "89ec6509-2ae3-5927-b4d5-c18c134004ff",
+          "owners": [],
+          "isPrivate": false
+        }
+      ]
+    }
+  ]
+}

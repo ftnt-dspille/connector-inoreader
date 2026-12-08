@@ -1,3 +1,12 @@
+### 1.1.1
+
+Adds a sample use-case playbook collection, "Sample - Inoreader - 1.1.1" (playbooks/playbooks.yaml,
+compiled to playbooks/playbooks.json). It has four playbooks: Triage: Feed Backlog (read only),
+Subscribe: Add Feed and Verify, Tag: Label and Archive Reviewed Articles, and Organise: File Feed Into
+Folder. Each one reads the account, decides on the result, acts, reads back and summarises. Marking a
+stream read runs only when a stream and an older-than date are both given, and a blank stream is
+refused, so the reading list is never changed by accident. No connector operation changed.
+
 ### 1.1.0
 
 New operation **Execute API Request**: call any Inoreader HTTP API endpoint with the

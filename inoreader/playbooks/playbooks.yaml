@@ -1,0 +1,473 @@
+# Source of truth for the sample playbook collection shipped with the Inoreader connector.
+# Build playbooks/playbooks.json from this file:
+#   fsrpb compile playbooks/playbooks.yaml -o playbooks/playbooks.json
+#
+# Every playbook is a use case: it chains several connector operations, makes a decision on
+# what Inoreader returned, and ends with a plain-language summary in the "summary" variable
+# that an analyst can act on. Inputs are stream IDs, feed URLs, folder and tag names, so
+# nothing here depends on Inoreader's raw response shapes.
+#
+# The write playbooks (Subscribe, Tag, Organise) change the account. Point them at a feed or
+# label you own for the test, and never at the whole reading list.
+
+collection: Sample - Inoreader - 1.1.1
+description: >-
+  Use-case playbooks for the Inoreader connector. They triage a feed backlog, subscribe to a
+  feed and confirm it, tag and optionally archive a reviewed article set, and file a feed into
+  a folder. Each one reads the account first, decides, acts, reads back, and summarises.
+visible: true
+
+playbooks:
+
+  # ---------------------------------------------------------------------------
+  # Read
+  # ---------------------------------------------------------------------------
+
+  - name: "Triage: Feed Backlog"
+    description: "Problem: the reading list has grown and an analyst needs to know where the unread backlog sits before reading. This playbook reads the unread counts, compares the reading-list total with a threshold, and when the backlog is over it pulls the unread articles of the busiest feed (newest first, capped by the item limit). It only reads. The summary gives the backlog, the busiest feed and its newest headlines, or says why nothing was pulled."
+    tag: "#Inoreader"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Triage: Feed Backlog"
+        requires_record: false
+        inputVariables:
+          - {name: threshold, label: "Backlog threshold (unread articles, default 25)", formType: integer}
+          - {name: item_limit, label: "Articles to pull from the busiest feed (default 10)", formType: integer}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          threshold: "{{ vars.input.params.threshold or 25 }}"
+          item_limit: "{{ vars.input.params.item_limit or 10 }}"
+        next: Get Unread Counts
+
+      - name: Get Unread Counts
+        type: connector
+        connector: inoreader
+        operation: get_unread_counts
+        ignore_errors: true
+        next: Counts Available
+
+      - name: Counts Available
+        type: decision
+        conditions:
+          - display: unread counts returned
+            when: "{{ vars.steps.Get_Unread_Counts.data is defined and vars.steps.Get_Unread_Counts.data is not none }}"
+            next: Pick Busiest Stream
+        default: Report Unavailable
+
+      - name: Pick Busiest Stream
+        type: set_variable
+        vars:
+          backlog: "{{ vars.steps.Get_Unread_Counts.data.unreadcounts | selectattr('id', 'equalto', 'user/-/state/com.google/reading-list') | map(attribute='count') | list | first | default(0) | int }}"
+          busiest_id: "{{ vars.steps.Get_Unread_Counts.data.unreadcounts | rejectattr('id', 'equalto', 'user/-/state/com.google/reading-list') | sort(attribute='count', reverse=true) | map(attribute='id') | list | first | default('') }}"
+          busiest_count: "{{ vars.steps.Get_Unread_Counts.data.unreadcounts | rejectattr('id', 'equalto', 'user/-/state/com.google/reading-list') | sort(attribute='count', reverse=true) | map(attribute='count') | list | first | default(0) | int }}"
+        next: Over Threshold
+
+      - name: Over Threshold
+        type: decision
+        conditions:
+          - display: backlog over threshold and a busiest feed exists
+            when: "{{ (vars.backlog | int) >= (vars.threshold | int) and vars.busiest_id != '' }}"
+            next: Get Busiest Articles
+        default: Report Under Threshold
+
+      - name: Get Busiest Articles
+        type: connector
+        connector: inoreader
+        operation: get_stream_contents
+        params:
+          stream_id: "{{ vars.busiest_id }}"
+          unread_only: true
+          max_records: "{{ vars.item_limit | int }}"
+        ignore_errors: true
+        next: Articles Read
+
+      - name: Articles Read
+        type: decision
+        conditions:
+          - display: articles returned
+            when: "{{ vars.steps.Get_Busiest_Articles.data is defined and vars.steps.Get_Busiest_Articles.data is not none }}"
+            next: Summarize Triage
+        default: Report Articles Failed
+
+      - name: Summarize Triage
+        type: set_variable
+        vars:
+          summary: |
+            {%- set items = vars.steps.Get_Busiest_Articles.data.items -%}
+            Reading list backlog: {{ vars.backlog }} unread (threshold {{ vars.threshold }}). Over the threshold.
+            Busiest feed: {{ vars.busiest_id }} with {{ vars.busiest_count }} unread. Pulled the {{ items | length }} newest unread article(s) from it:
+            {%- for it in items %}
+            - {{ it.title }} | {{ (it.origin or {}).title or 'no feed title' }} | {{ ((it.canonical or it.alternate or [{}])[0] or {}).href or 'no link' }}
+            {%- endfor %}
+            Next step: review these, then run "Tag: Label and Archive Reviewed Articles" on the feed to label what was read.
+        next: End
+
+      - name: Report Under Threshold
+        type: set_variable
+        vars:
+          summary: "Reading list backlog is {{ vars.backlog }} unread, under the threshold of {{ vars.threshold }}, or no feed has unread articles. Nothing to triage; no articles were pulled."
+        next: End
+
+      - name: Report Unavailable
+        type: set_variable
+        vars:
+          summary: "Could not read the unread counts from Inoreader. Nothing was pulled. Check the connector configuration and the daily request quota, then run again."
+        next: End
+
+      - name: Report Articles Failed
+        type: set_variable
+        vars:
+          summary: "The backlog is over the threshold ({{ vars.backlog }} unread), but the articles of the busiest feed ({{ vars.busiest_id }}) could not be read. Run again, or open the feed in Inoreader."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Subscribe
+  # ---------------------------------------------------------------------------
+
+  - name: "Subscribe: Add Feed and Verify"
+    description: "Problem: an analyst wants a new feed in Inoreader, but adding a duplicate or a bad URL wastes quota and clutters the account. This playbook first checks the subscription list so an existing feed is not added twice, adds the feed, then reads the subscription list again to confirm the feed is really there. Inoreader may take a short while to fetch the first articles, so the summary says that articles can lag the subscription."
+    tag: "#Inoreader"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Subscribe: Add Feed and Verify"
+        requires_record: false
+        inputVariables:
+          - {name: feed_url, label: "Feed URL to subscribe to (e.g. https://example.com/feed.xml)", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          feed: "{{ vars.input.params.feed_url | trim }}"
+          feed_id: "feed/{{ vars.input.params.feed_url | trim }}"
+        next: Check Existing Subscriptions
+
+      - name: Check Existing Subscriptions
+        type: connector
+        connector: inoreader
+        operation: get_subscriptions
+        ignore_errors: true
+        next: Subscriptions Read
+
+      - name: Subscriptions Read
+        type: decision
+        conditions:
+          - display: subscription list returned
+            when: "{{ vars.steps.Check_Existing_Subscriptions.data is defined and vars.steps.Check_Existing_Subscriptions.data is not none }}"
+            next: Already Subscribed
+        default: Report Check Failed
+
+      - name: Already Subscribed
+        type: decision
+        conditions:
+          - display: feed already in the account
+            when: "{{ vars.feed_id in (vars.steps.Check_Existing_Subscriptions.data.subscriptions | map(attribute='id') | list) }}"
+            next: Report Already Subscribed
+        default: Add Feed
+
+      - name: Add Feed
+        type: connector
+        connector: inoreader
+        operation: add_subscription
+        params:
+          feed_url: "{{ vars.feed }}"
+        ignore_errors: true
+        next: Add Succeeded
+
+      - name: Add Succeeded
+        type: decision
+        conditions:
+          - display: quick add returned
+            when: "{{ vars.steps.Add_Feed.data is defined and vars.steps.Add_Feed.data is not none }}"
+            next: Verify Subscriptions
+        default: Report Add Failed
+
+      - name: Verify Subscriptions
+        type: connector
+        connector: inoreader
+        operation: get_subscriptions
+        ignore_errors: true
+        next: Summarize Subscribe
+
+      - name: Summarize Subscribe
+        type: set_variable
+        vars:
+          summary: |
+            {%- set verified = vars.steps.Verify_Subscriptions.data is defined and vars.steps.Verify_Subscriptions.data is not none -%}
+            {%- set ids = (vars.steps.Verify_Subscriptions.data.subscriptions | map(attribute='id') | list) if verified else [] -%}
+            {%- set total = (vars.steps.Verify_Subscriptions.data.subscriptions | list | length) if verified else 0 -%}
+            Subscribed to {{ vars.feed }}.
+            Verification: {% if not verified %}could NOT be read back (subscription list read failed). The add call returned, so check the account in Inoreader.{% elif vars.feed_id in ids %}the feed is in the subscription list ({{ total }} subscriptions in total).{% else %}the feed is NOT in the subscription list yet. Check the URL and run the playbook again.{% endif %}
+            Articles appear after Inoreader's first fetch of the feed, which can take a few minutes.
+        next: End
+
+      - name: Report Already Subscribed
+        type: set_variable
+        vars:
+          summary: "Already subscribed to {{ vars.feed }}. No change made."
+        next: End
+
+      - name: Report Add Failed
+        type: set_variable
+        vars:
+          summary: "Not subscribed to {{ vars.feed }}. Inoreader rejected the request or found no feed at that URL. Check the address and run again."
+        next: End
+
+      - name: Report Check Failed
+        type: set_variable
+        vars:
+          summary: "Could not read the existing subscriptions, so the feed was NOT added (adding without the check could create a duplicate). Check the connector configuration and run again."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Tag and archive
+  # ---------------------------------------------------------------------------
+
+  - name: "Tag: Label and Archive Reviewed Articles"
+    description: "Problem: an analyst has reviewed the unread articles of one stream and needs them labelled so the team can find them later, and optionally marked read so they leave the queue. This playbook refuses a blank stream, reads the unread article IDs of the stream, tags them with the label, reads the label back to confirm, and only then, if the input asks for it AND a stream and an older-than date are both given, marks the stream read up to that date. The guards keep it from ever tagging or marking the whole reading list by accident."
+    tag: "#Inoreader"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Tag: Label and Archive Reviewed Articles"
+        requires_record: false
+        inputVariables:
+          - {name: stream_id, label: "Stream ID (e.g. feed/https://example.com/feed.xml or user/-/label/Name)", formType: text}
+          - {name: tag_name, label: "Label to add to the reviewed articles", formType: text}
+          - {name: max_articles, label: "Maximum articles to tag (default 20)", formType: integer}
+          - {name: mark_read, label: "Also mark the stream read up to the date below", formType: checkbox}
+          - {name: older_than, label: "Mark read only articles published before this date (ISO 8601, required with mark read)", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          stream: "{{ vars.input.params.stream_id | trim }}"
+          tag_name: "{{ vars.input.params.tag_name | trim }}"
+          limit: "{{ vars.input.params.max_articles or 20 }}"
+          older: "{{ vars.input.params.older_than | trim }}"
+          can_mark: "{{ 'yes' if (vars.input.params.mark_read | default(false, true) | bool) and (vars.input.params.stream_id | trim) != '' and (vars.input.params.older_than | trim) != '' else 'no' }}"
+        next: Stream Given
+
+      - name: Stream Given
+        type: decision
+        conditions:
+          - display: a stream was given
+            when: "{{ vars.stream | length > 0 }}"
+            next: Get Unread Article IDs
+        default: Report No Stream
+
+      - name: Get Unread Article IDs
+        type: connector
+        connector: inoreader
+        operation: get_item_ids
+        params:
+          stream_id: "{{ vars.stream }}"
+          unread_only: true
+          max_records: "{{ vars.limit | int }}"
+        ignore_errors: true
+        next: Articles Found
+
+      - name: Articles Found
+        type: decision
+        conditions:
+          - display: unread articles in the stream
+            when: "{{ vars.steps.Get_Unread_Article_IDs.data is defined and vars.steps.Get_Unread_Article_IDs.data is not none and (vars.steps.Get_Unread_Article_IDs.data.count | int) > 0 }}"
+            next: Tag Articles
+        default: Report Nothing To Tag
+
+      - name: Tag Articles
+        type: connector
+        connector: inoreader
+        operation: edit_tag
+        params:
+          item_ids: "{{ vars.steps.Get_Unread_Article_IDs.data.itemRefs | map(attribute='id') | join(',') }}"
+          add_custom_tag: "{{ vars.tag_name }}"
+        ignore_errors: true
+        next: Tag Succeeded
+
+      - name: Tag Succeeded
+        type: decision
+        conditions:
+          - display: tag call returned
+            when: "{{ vars.steps.Tag_Articles.data is defined and vars.steps.Tag_Articles.data is not none }}"
+            next: Verify Label
+        default: Report Tag Failed
+
+      - name: Verify Label
+        type: connector
+        connector: inoreader
+        operation: get_stream_contents
+        params:
+          stream_id: "user/-/label/{{ vars.tag_name }}"
+          max_records: "{{ vars.limit | int }}"
+        ignore_errors: true
+        next: Mark Gate
+
+      - name: Mark Gate
+        type: decision
+        conditions:
+          - display: mark read asked, with a stream and a date
+            when: "{{ vars.can_mark == 'yes' }}"
+            next: Mark Stream Read
+        default: Summarize Tag
+
+      - name: Mark Stream Read
+        type: connector
+        connector: inoreader
+        operation: mark_all_as_read
+        params:
+          stream_id: "{{ vars.stream }}"
+          older_than: "{{ vars.older }}"
+        ignore_errors: true
+        set:
+          marked: "yes"
+        next: Summarize Tag
+
+      - name: Summarize Tag
+        type: set_variable
+        vars:
+          summary: |
+            {%- set tagged = vars.steps.Get_Unread_Article_IDs.data.itemRefs | length -%}
+            {%- set verified = vars.steps.Verify_Label.data is defined and vars.steps.Verify_Label.data is not none -%}
+            {%- set on_label = vars.steps.Verify_Label.data.count if verified else 0 -%}
+            Tagged {{ tagged }} unread article(s) from {{ vars.stream }} with the label "{{ vars.tag_name }}".
+            Verification: {% if not verified %}could NOT be read back (label read failed). The tag call returned, so check the label in Inoreader.{% elif (on_label | int) >= (tagged | int) %}the label reads {{ on_label }} article(s), which covers the tagged set.{% else %}the label reads only {{ on_label }} article(s), fewer than were tagged. Check the account.{% endif %}
+            Marked read: {% if vars.marked is defined and vars.marked == 'yes' %}yes, up to {{ vars.older }} (newer articles stay unread).{% else %}no.{% endif %}
+            Next step: use the label to find the reviewed set later.
+        next: End
+
+      - name: Report No Stream
+        type: set_variable
+        vars:
+          summary: "Nothing tagged or marked read: no stream was given. Enter the stream ID of the feed or label to review. A blank stream would mean the whole reading list, which this playbook refuses to touch."
+        next: End
+
+      - name: Report Nothing To Tag
+        type: set_variable
+        vars:
+          summary: "No unread articles in {{ vars.stream }}. Nothing was tagged or marked read."
+        next: End
+
+      - name: Report Tag Failed
+        type: set_variable
+        vars:
+          summary: "Tagging failed for {{ vars.stream }}. Nothing was tagged or marked read. Check the connector configuration and that the app has the write scope."
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Organise
+  # ---------------------------------------------------------------------------
+
+  - name: "Organise: File Feed Into Folder"
+    description: "Problem: a feed was subscribed but not filed, so it clutters the unfiled list and the team cannot find it by topic. This playbook names the account, confirms the feed is really a subscription (it refuses to file a feed that is not there), moves it into the folder, then reads the folder list back to confirm the folder now exists on the account. The summary names the account, the feed and the folder."
+    tag: "#Inoreader"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "Organise: File Feed Into Folder"
+        requires_record: false
+        inputVariables:
+          - {name: feed_url, label: "Feed URL already subscribed to", formType: text}
+          - {name: folder_name, label: "Folder to file the feed into", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          feed: "{{ vars.input.params.feed_url | trim }}"
+          feed_id: "feed/{{ vars.input.params.feed_url | trim }}"
+          folder: "{{ vars.input.params.folder_name | trim }}"
+        next: Get Account
+
+      - name: Get Account
+        type: connector
+        connector: inoreader
+        operation: get_user_info
+        ignore_errors: true
+        next: Check Subscription
+
+      - name: Check Subscription
+        type: connector
+        connector: inoreader
+        operation: get_subscriptions
+        ignore_errors: true
+        next: Feed Is Subscribed
+
+      - name: Feed Is Subscribed
+        type: decision
+        conditions:
+          - display: feed is in the subscription list
+            when: "{{ vars.steps.Check_Subscription.data is defined and vars.steps.Check_Subscription.data is not none and vars.feed_id in (vars.steps.Check_Subscription.data.subscriptions | map(attribute='id') | list) }}"
+            next: File Feed
+        default: Report Not Subscribed
+
+      - name: File Feed
+        type: connector
+        connector: inoreader
+        operation: edit_subscription
+        params:
+          stream_id: "{{ vars.feed_id }}"
+          action: edit
+          add_to_folder: "{{ vars.folder }}"
+        ignore_errors: true
+        next: Filing Succeeded
+
+      - name: Filing Succeeded
+        type: decision
+        conditions:
+          - display: edit call returned
+            when: "{{ vars.steps.File_Feed.data is defined and vars.steps.File_Feed.data is not none }}"
+            next: Verify Folder
+        default: Report Filing Failed
+
+      - name: Verify Folder
+        type: connector
+        connector: inoreader
+        operation: get_tags
+        ignore_errors: true
+        next: Summarize Filing
+
+      - name: Summarize Filing
+        type: set_variable
+        vars:
+          summary: |
+            {%- set verified = vars.steps.Verify_Folder.data is defined and vars.steps.Verify_Folder.data is not none -%}
+            {%- set labels = (vars.steps.Verify_Folder.data.tags | map(attribute='id') | list) if verified else [] -%}
+            Account: {{ vars.steps.Get_Account.data.userName | default('unknown user') }}.
+            Filed {{ vars.feed }} into the folder "{{ vars.folder }}".
+            Verification: {% if not verified %}could NOT be read back (folder list read failed). The edit call returned, so check the feed in Inoreader.{% elif ('user/-/label/' ~ vars.folder) in labels %}the folder exists on the account and the edit call succeeded.{% else %}the folder does NOT appear in the folder list yet. Check the feed in Inoreader.{% endif %}
+        next: End
+
+      - name: Report Not Subscribed
+        type: set_variable
+        vars:
+          summary: "{{ vars.feed }} is not in the account's subscriptions, so it was NOT filed. Run \"Subscribe: Add Feed and Verify\" first."
+        next: End
+
+      - name: Report Filing Failed
+        type: set_variable
+        vars:
+          summary: "{{ vars.feed }} was NOT filed into \"{{ vars.folder }}\". Inoreader rejected the edit. Check the folder name and the connector configuration."
+        next: End
+
+      - name: End
+        type: end
