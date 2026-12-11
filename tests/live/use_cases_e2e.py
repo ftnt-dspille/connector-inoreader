@@ -20,6 +20,7 @@ Usage:
     python tests/live/use_cases_e2e.py --fsr-alias <pyfsr registry alias> [--config "Lab Inoreader"] \
         [--only "Subscribe: Add Feed and Verify,..."]
 """
+
 import argparse
 import sys
 import time
@@ -63,8 +64,10 @@ def run_ok_or_expected_error(r, steps, expected_error_step):
     if r.status == "finished":
         return
     failed = [k for k, v in steps.items() if "error" in str(v.get("status", "")).lower()]
-    check(r.status == "finished with error" and failed and all(f == expected_error_step for f in failed),
-          f"run {r.pk} ended {r.status}; failed steps {failed}")
+    check(
+        r.status == "finished with error" and failed and all(f == expected_error_step for f in failed),
+        f"run {r.pk} ended {r.status}; failed steps {failed}",
+    )
 
 
 class Ctx:
@@ -107,6 +110,7 @@ class Ctx:
 # Triage (read only)
 # ---------------------------------------------------------------------------------------
 
+
 def c_triage_under(c):
     uc = c.op("get_unread_counts") or {}
     backlog = next((x.get("count", 0) for x in uc.get("unreadcounts", []) if x.get("id") == READING_LIST), 0)
@@ -120,15 +124,18 @@ def c_triage_under(c):
 
 def c_triage_over(c):
     uc = c.op("get_unread_counts") or {}
-    feeds = [x for x in uc.get("unreadcounts", [])
-             if x.get("id") != READING_LIST and int(x.get("count", 0)) > 0]
+    feeds = [
+        x for x in uc.get("unreadcounts", []) if x.get("id") != READING_LIST and int(x.get("count", 0)) > 0
+    ]
     busiest = max(feeds, key=lambda x: int(x.get("count", 0))) if feeds else None
     r, s = c.run(TRIAGE, threshold=0, item_limit=3)
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
     t = text_of(s)
     if busiest is None:
-        check("under the threshold" in t or "no feed has unread" in t,
-              f"no feeds with unread, summary: {t[:300]}")
+        check(
+            "under the threshold" in t or "no feed has unread" in t,
+            f"no feeds with unread, summary: {t[:300]}",
+        )
         return "no feed has unread articles: nothing pulled"
     check(f"Busiest feed: {busiest['id']}" in t, f"busiest feed {busiest['id']} not in summary: {t[:300]}")
     check("Pulled" in t and "newest unread article(s)" in t, f"summary: {t[:300]}")
@@ -138,6 +145,7 @@ def c_triage_over(c):
 # ---------------------------------------------------------------------------------------
 # Subscribe (writes to the throwaway feed only)
 # ---------------------------------------------------------------------------------------
+
 
 def c_subscribe_new(c):
     r, s = c.run(SUBSCRIBE, feed_url=THROWAWAY_FEED)
@@ -154,8 +162,9 @@ def c_subscribe_again(c):
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
     check("Already subscribed to" in text_of(s), f"summary: {text_of(s)[:300]}")
     after = c.subscription_ids()
-    check(after.count(THROWAWAY_ID) == 1 and len(after) == len(before),
-          "a duplicate subscription was created")
+    check(
+        after.count(THROWAWAY_ID) == 1 and len(after) == len(before), "a duplicate subscription was created"
+    )
     return "already subscribed: no change, exactly one subscription"
 
 
@@ -172,6 +181,7 @@ def c_subscribe_not_a_feed(c):
 # ---------------------------------------------------------------------------------------
 # Tag and archive (writes to the throwaway feed only)
 # ---------------------------------------------------------------------------------------
+
 
 def wait_for_unread(c, polls=8, pause=60):
     """A new subscription fills in its first articles after Inoreader fetches the feed. Poll, bounded."""
@@ -197,8 +207,14 @@ def c_tag_ok(c):
 
 def c_tag_mark_read(c):
     check(c.unread_ids(THROWAWAY_ID), "no unread articles left on the throwaway feed to mark")
-    r, s = c.run(TAG, stream_id=THROWAWAY_ID, tag_name=LABEL, max_articles=5, mark_read=True,
-                 older_than="2099-01-01T00:00:00Z")
+    r, s = c.run(
+        TAG,
+        stream_id=THROWAWAY_ID,
+        tag_name=LABEL,
+        max_articles=5,
+        mark_read=True,
+        older_than="2099-01-01T00:00:00Z",
+    )
     check(r.status in ("finished", "finished with error"), f"run {r.pk} ended {r.status}")
     t = text_of(s)
     check("Marked read: yes" in t, f"summary: {t[:300]}")
@@ -208,8 +224,9 @@ def c_tag_mark_read(c):
 
 def c_tag_refuses_blank_stream(c):
     before = c.label_count()
-    r, s = c.run(TAG, stream_id="", tag_name=LABEL, max_articles=5, mark_read=True,
-                 older_than="2099-01-01T00:00:00Z")
+    r, s = c.run(
+        TAG, stream_id="", tag_name=LABEL, max_articles=5, mark_read=True, older_than="2099-01-01T00:00:00Z"
+    )
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
     check("no stream was given" in text_of(s), f"summary: {text_of(s)[:300]}")
     check(c.label_count() == before, "the label changed although the stream was blank")
@@ -220,6 +237,7 @@ def c_tag_refuses_blank_stream(c):
 # Organise (writes to the throwaway feed only)
 # ---------------------------------------------------------------------------------------
 
+
 def c_organise_ok(c):
     r, s = c.run(ORGANISE, feed_url=THROWAWAY_FEED, folder_name=FOLDER)
     check(r.status == "finished", f"run {r.pk} ended {r.status}")
@@ -227,8 +245,10 @@ def c_organise_ok(c):
     check(f'into the folder "{FOLDER}"' in t and "folder exists on the account" in t, f"summary: {t[:300]}")
     subs = (c.op("get_subscriptions") or {}).get("subscriptions", [])
     mine = [x for x in subs if x.get("id") == THROWAWAY_ID]
-    check(mine and any(cat.get("id") == f"user/-/label/{FOLDER}" for cat in mine[0].get("categories", [])),
-          f"folder not on the subscription: {mine[:1]}")
+    check(
+        mine and any(cat.get("id") == f"user/-/label/{FOLDER}" for cat in mine[0].get("categories", [])),
+        f"folder not on the subscription: {mine[:1]}",
+    )
     return "throwaway feed filed into the folder and read back"
 
 
@@ -258,8 +278,12 @@ CASES = [
 def cleanup(c):
     """Remove only what this harness created: the label on the throwaway feed, and the feed itself."""
     try:
-        ids = [x.get("id") for x in c.op("get_item_ids", stream_id=f"user/-/label/{LABEL}",
-                                          max_records=1000).get("itemRefs", [])]
+        ids = [
+            x.get("id")
+            for x in c.op("get_item_ids", stream_id=f"user/-/label/{LABEL}", max_records=1000).get(
+                "itemRefs", []
+            )
+        ]
         if ids:
             c.op("edit_tag", item_ids=",".join(ids), remove_custom_tag=LABEL)
     except Exception as e:  # noqa: BLE001
@@ -283,11 +307,15 @@ def main():
     cols = fsr.get("/api/3/workflow_collections", params={"name$like": f"{COLLECTION_PREFIX}%", "$limit": 10})
     newest = sorted(cols["hydra:member"], key=lambda x: x["name"])
     check(newest, "sample collection not installed")
-    wfs = fsr.get("/api/3/workflows", params={"collection": newest[-1]["@id"], "$limit": 100,
-                                              "$export": "false", "$fields": "name,uuid"})
+    wfs = fsr.get(
+        "/api/3/workflows",
+        params={"collection": newest[-1]["@id"], "$limit": 100, "$export": "false", "$fields": "name,uuid"},
+    )
     c.uuids = {w["name"]: w["uuid"] for w in wfs["hydra:member"]}
-    check(THROWAWAY_ID not in c.subscription_ids(),
-          "the throwaway feed is already in the account; refusing to touch an existing subscription")
+    check(
+        THROWAWAY_ID not in c.subscription_ids(),
+        "the throwaway feed is already in the account; refusing to touch an existing subscription",
+    )
     only = {x.strip() for x in a.only.split(",")} if a.only else None
     results = []
     fsr.system_settings.set_playbook_debug_logging(True)
