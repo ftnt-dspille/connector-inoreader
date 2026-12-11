@@ -17,38 +17,29 @@ permissions:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: astral-sh/ruff-action@0ce1b0bf8b818ef400413f810f8a11cdbda0034b # v4.0.0
         with:
+          version: "0.17.6"
           args: check
       - uses: astral-sh/ruff-action@0ce1b0bf8b818ef400413f810f8a11cdbda0034b # v4.0.0
         with:
+          version: "0.17.6"
           args: format --check
 
   manifest:
     # info.json is the contract FortiSOAR imports; a syntax error here is only
     # discovered at import time on the appliance, long after the tests pass.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Validate info.json
-        run: |
-          python3 - <<'PY'
-          import json
-          info = json.load(open('inoreader/info.json'))
-          ops = {o['operation'] for o in info['operations']}
-          import re
-          src = open('inoreader/operations.py').read()
-          registered = set(re.findall(r"^\s+'([a-z_]+)': \w+,$", src, re.M))
-          missing = ops - registered
-          assert not missing, f'operations declared in info.json but not registered: {missing}'
-          print(f'info.json OK: {len(ops)} operations, all registered')
-          PY
+        run: python3 tools/check_manifest.py
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

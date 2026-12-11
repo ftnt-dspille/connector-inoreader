@@ -511,8 +511,9 @@ def test_numeric_app_id_from_the_appliance_does_not_crash(recorder):
 
 def test_execute_api_request_get_sends_the_token_to_the_configured_server(recorder):
     rec = recorder(FakeResponse(payload={"userId": "1"}))
-    out = ops.execute_api_request(_config(), {"endpoint": "/reader/api/0/user-info",
-                                              "query_params": '{"x": "1"}'})
+    out = ops.execute_api_request(
+        _config(), {"endpoint": "/reader/api/0/user-info", "query_params": '{"x": "1"}'}
+    )
     assert out == {"userId": "1"}
     call = rec.calls[0]
     assert call["method"] == "GET"
@@ -524,8 +525,14 @@ def test_execute_api_request_get_sends_the_token_to_the_configured_server(record
 
 def test_execute_api_request_post_sends_a_form_encoded_body(recorder):
     rec = recorder(FakeResponse(text="OK"))
-    out = ops.execute_api_request(_config(), {"endpoint": "reader/api/0/edit-tag", "method": "post",
-                                              "request_body": {"i": "tag:1", "a": "user/-/state/com.google/starred"}})
+    out = ops.execute_api_request(
+        _config(),
+        {
+            "endpoint": "reader/api/0/edit-tag",
+            "method": "post",
+            "request_body": {"i": "tag:1", "a": "user/-/state/com.google/starred"},
+        },
+    )
     assert out == {"status": "OK"}
     call = rec.calls[0]
     assert call["method"] == "POST"
@@ -540,9 +547,19 @@ def test_execute_api_request_surfaces_an_auth_failure(recorder):
         ops.execute_api_request(_config(), {"endpoint": "/reader/api/0/user-info"})
 
 
-@pytest.mark.parametrize("endpoint", [
-    "https://evil.example.com/x", "//evil.example.com/x", "ftp://x/y", "/reader/../etc",
-    "/reader/%2e%2e/etc", "/reader/%252e%252e/etc", "/reader/..%5cetc", "/reader\\x"])
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://evil.example.com/x",
+        "//evil.example.com/x",
+        "ftp://x/y",
+        "/reader/../etc",
+        "/reader/%2e%2e/etc",
+        "/reader/%252e%252e/etc",
+        "/reader/..%5cetc",
+        "/reader\\x",
+    ],
+)
 def test_execute_api_request_refuses_anything_that_could_send_the_token_elsewhere(recorder, endpoint):
     rec = recorder()
     with pytest.raises(ConnectorError, match="path on the configured server"):
